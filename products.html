@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>产品大厅 - Space Global</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">🚀</div>
+            <span>Space Global</span>
+        </div>
+        <div class="nav-links">
+            <a href="user-dashboard.html">个人中心</a>
+            <a href="products.html" class="active">币币交易</a>
+            <a href="recharge.html">充值</a>
+            <a href="withdraw.html">提现</a>
+            <a href="transactions.html">交易记录</a>
+        </div>
+        <div class="user-info">
+            <span class="balance-badge" id="balanceDisplay">$0.00</span>
+            <span id="userName">用户</span>
+            <button class="btn btn-secondary" onclick="logout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">💹 虚拟货币市场</h1>
+            <div style="color: var(--text-secondary); font-size: 13px;">
+                所有币种以美元 USD 结算 · <span style="color: var(--warning);">⚠️ 演示数据</span>
+            </div>
+        </div>
+
+        <div class="market-stats">
+            <div class="market-stat">
+                <div class="market-stat-label">币种数量</div>
+                <div class="market-stat-value" id="totalCoins">--</div>
+            </div>
+            <div class="market-stat">
+                <div class="market-stat-label">总市值</div>
+                <div class="market-stat-value" id="totalMarketCap">--</div>
+            </div>
+            <div class="market-stat">
+                <div class="market-stat-label">上涨币种</div>
+                <div class="market-stat-value" style="color: var(--success);" id="upCount">--</div>
+            </div>
+            <div class="market-stat">
+                <div class="market-stat-label">下跌币种</div>
+                <div class="market-stat-value" style="color: var(--danger);" id="downCount">--</div>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <input type="text" class="form-input search-input" id="searchInput" placeholder="🔍 搜索币种名称或符号...">
+            <div class="filter-tabs">
+                <button class="filter-tab active" data-cat="all">全部</button>
+                <button class="filter-tab" data-cat="major">主流币</button>
+                <button class="filter-tab" data-cat="stable">稳定币</button>
+                <button class="filter-tab" data-cat="defi">DeFi</button>
+                <button class="filter-tab" data-cat="layer2">Layer 2</button>
+                <button class="filter-tab" data-cat="meme">MEME</button>
+                <button class="filter-tab" data-cat="metaverse">元宇宙</button>
+                <button class="filter-tab" data-cat="ai">AI</button>
+            </div>
+        </div>
+
+        <div class="card" style="padding: 0; overflow: hidden;">
+            <div class="table-wrap" style="max-height: 70vh; overflow-y: auto;">
+                <table class="coin-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">#</th>
+                            <th>币种</th>
+                            <th style="text-align: right;">价格</th>
+                            <th style="text-align: right;">24h涨跌</th>
+                            <th style="text-align: right;">24h成交量</th>
+                            <th style="text-align: right;">市值</th>
+                            <th style="text-align: center; width: 120px;">7天走势</th>
+                            <th style="text-align: center; width: 100px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="coinTableBody">
+                        <tr><td colspan="8" style="text-align:center; color: var(--text-secondary); padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="buyModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">购买 <span id="buyModalSymbol"></span></div>
+                <button class="modal-close" onclick="closeBuyModal()">×</button>
+            </div>
+            <div id="buyProductInfo"></div>
+            <div class="form-group">
+                <label class="form-label">购买金额 (USD) *</label>
+                <input type="number" class="form-input" id="buyAmount" min="10" step="10" placeholder="输入购买金额" required oninput="updateBuyCalc()">
+                <div class="form-hint">最低购买 $10 USD</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">快捷选择</label>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                    <button type="button" class="btn btn-secondary" onclick="setBuyAmount(100)">$100</button>
+                    <button type="button" class="btn btn-secondary" onclick="setBuyAmount(500)">$500</button>
+                    <button type="button" class="btn btn-secondary" onclick="setBuyAmount(1000)">$1,000</button>
+                    <button type="button" class="btn btn-secondary" onclick="setBuyAmount(5000)">$5,000</button>
+                </div>
+            </div>
+            <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span>当前价格:</span>
+                    <span id="buyUnitPrice">$0.00</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span>预计获得:</span>
+                    <span id="buyQuantity" style="color: var(--primary); font-weight: 600;">0.00000000</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 600; color: var(--primary); padding-top: 8px; border-top: 1px solid var(--border);">
+                    <span>支付总额:</span>
+                    <span id="buyTotal">$0.00</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: var(--text-secondary);">
+                    <span>账户余额:</span>
+                    <span id="buyBalance">$0.00</span>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-block btn-lg" onclick="confirmBuy()">确认购买</button>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        let currentUser = null;
+        let allCoins = [];
+        let currentCoin = null;
+
+        async function init() {
+            currentUser = Auth.getCurrentUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+            currentUser = await Auth.refreshUser();
+            document.getElementById('userName').textContent = currentUser.username;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+
+            // 首次加载时，如果币种表为空则初始化
+            const count = await Products.count();
+            if (count === 0) {
+                showToast('正在初始化币种数据...', 'info');
+                await initDefaultCoins();
+            }
+
+            await renderCoins();
+
+            document.getElementById('searchInput').addEventListener('input', () => renderCoins());
+            document.querySelectorAll('.filter-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    renderCoins();
+                });
+            });
+        }
+
+        async function renderCoins() {
+            const search = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+            const activeCat = document.querySelector('.filter-tab.active').dataset.cat;
+
+            allCoins = await Products.getAll();
+
+            const upCount = allCoins.filter(c => c.change_24h > 0).length;
+            const downCount = allCoins.filter(c => c.change_24h < 0).length;
+            const totalCap = allCoins.reduce((s, c) => s + (parseFloat(c.market_cap) || 0), 0);
+
+            document.getElementById('totalCoins').textContent = allCoins.length;
+            document.getElementById('upCount').textContent = upCount;
+            document.getElementById('downCount').textContent = downCount;
+            document.getElementById('totalMarketCap').textContent = formatBigNumber(totalCap);
+
+            let coins = allCoins;
+            if (search) {
+                coins = coins.filter(c =>
+                    (c.name || '').toLowerCase().includes(search) ||
+                    (c.symbol || '').toLowerCase().includes(search)
+                );
+            }
+            if (activeCat !== 'all') {
+                coins = coins.filter(c => c.category === activeCat);
+            }
+
+            const tbody = document.getElementById('coinTableBody');
+            if (!coins.length) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--text-secondary); padding: 40px;">未找到匹配的币种</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = coins.map(c => {
+                const changeVal = parseFloat(c.change_24h) || 0;
+                const isUp = changeVal >= 0;
+                const changeColor = isUp ? 'var(--success)' : 'var(--danger)';
+                const changeIcon = isUp ? '▲' : '▼';
+                return `
+                    <tr>
+                        <td style="color: var(--text-secondary);">${c.rank || '-'}</td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 32px; height: 32px; background: var(--bg-elevated); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: var(--primary);">${c.icon || '🪙'}</div>
+                                <div>
+                                    <div style="font-weight: 600;">${escapeHtml(c.name)}</div>
+                                    <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(c.symbol)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="text-align: right; font-weight: 600;">${formatMoney(c.price)}</td>
+                        <td style="text-align: right; color: ${changeColor}; font-weight: 600;">
+                            ${changeIcon} ${Math.abs(changeVal).toFixed(2)}%
+                        </td>
+                        <td style="text-align: right; color: var(--text-secondary);">$${formatBigNumber(c.volume_24h)}</td>
+                        <td style="text-align: right;">$${formatBigNumber(c.market_cap)}</td>
+                        <td style="text-align: center;">
+                            <div class="mini-chart" data-change="${changeVal}"></div>
+                        </td>
+                        <td style="text-align: center;">
+                            <button class="btn btn-primary" onclick="openBuyModal('${c.id}')" style="padding: 4px 12px; font-size: 12px;">购买</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            drawMiniCharts();
+        }
+
+        function drawMiniCharts() {
+            document.querySelectorAll('.mini-chart').forEach(chart => {
+                const change = parseFloat(chart.dataset.change) || 0;
+                const isUp = change >= 0;
+                const data = generateKLineData(change || 1);
+                const max = Math.max(...data);
+                const min = Math.min(...data);
+                const range = max - min || 1;
+                const w = 80, h = 30;
+                const points = data.map((v, i) => {
+                    const x = (i / (data.length - 1)) * w;
+                    const y = h - ((v - min) / range) * h;
+                    return x + ',' + y;
+                }).join(' ');
+                chart.innerHTML = `<svg width="${w}" height="${h}"><polyline points="${points}" fill="none" stroke="${isUp ? '#00c853' : '#ff3d57'}" stroke-width="1.5"/></svg>`;
+            });
+        }
+
+        async function openBuyModal(id) {
+            currentCoin = await Products.getById(id);
+            if (!currentCoin) {
+                showToast('币种不存在', 'error');
+                return;
+            }
+            currentUser = await Auth.refreshUser();
+
+            const changeVal = parseFloat(currentCoin.change_24h) || 0;
+            const isUp = changeVal >= 0;
+
+            document.getElementById('buyModalSymbol').textContent = currentCoin.symbol;
+            document.getElementById('buyProductInfo').innerHTML = `
+                <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 16px; padding: 16px; background: var(--bg-elevated); border-radius: 8px;">
+                    <div style="width: 48px; height: 48px; background: var(--bg-card); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; color: var(--primary);">${currentCoin.icon || '🪙'}</div>
+                    <div style="flex: 1;">
+                        <div style="font-size: 16px; font-weight: 600;">${escapeHtml(currentCoin.name)} <span style="color: var(--text-secondary); font-weight: normal; font-size: 13px;">${escapeHtml(currentCoin.symbol)}</span></div>
+                        <div style="font-size: 22px; font-weight: 700; color: var(--primary); margin-top: 4px;">${formatMoney(currentCoin.price)}</div>
+                    </div>
+                    <div style="text-align: right; font-size: 13px; color: ${isUp ? 'var(--success)' : 'var(--danger)'};">
+                        ${isUp ? '▲' : '▼'} ${Math.abs(changeVal).toFixed(2)}%
+                    </div>
+                </div>
+            `;
+            document.getElementById('buyAmount').value = '';
+            document.getElementById('buyUnitPrice').textContent = formatMoney(currentCoin.price);
+            document.getElementById('buyBalance').textContent = formatMoney(currentUser.balance);
+            updateBuyCalc();
+            document.getElementById('buyModal').classList.add('active');
+        }
+
+        function closeBuyModal() {
+            document.getElementById('buyModal').classList.remove('active');
+        }
+
+        function setBuyAmount(amt) {
+            document.getElementById('buyAmount').value = amt;
+            updateBuyCalc();
+        }
+
+        function updateBuyCalc() {
+            const amt = parseFloat(document.getElementById('buyAmount').value) || 0;
+            const qty = currentCoin.price > 0 ? amt / parseFloat(currentCoin.price) : 0;
+            document.getElementById('buyQuantity').textContent = qty.toFixed(8);
+            document.getElementById('buyTotal').textContent = formatMoney(amt);
+        }
+
+        async function confirmBuy() {
+            const amount = parseFloat(document.getElementById('buyAmount').value);
+            if (!amount || amount < 10) {
+                showToast('最低购买金额为 $10', 'error');
+                return;
+            }
+            if (amount > parseFloat(currentUser.balance)) {
+                showToast('账户余额不足', 'error');
+                setTimeout(() => location.href = 'recharge.html', 1500);
+                return;
+            }
+
+            const quantity = amount / parseFloat(currentCoin.price);
+            showToast('处理中...', 'info');
+
+            // 1. 扣减余额
+            const newBalance = parseFloat(currentUser.balance) - amount;
+            const updateResult = await Auth.updateProfile({ balance: newBalance });
+            if (!updateResult.success) {
+                showToast('购买失败：' + updateResult.error, 'error');
+                return;
+            }
+
+            // 2. 创建订单
+            const orderResult = await Orders.create({
+                user_id: currentUser.id,
+                username: currentUser.username,
+                product_symbol: currentCoin.symbol,
+                product_name: currentCoin.name + ' (' + currentCoin.symbol + ')',
+                type: 'buy',
+                amount_usd: amount,
+                quantity: quantity,
+                status: 'completed'
+            });
+
+            if (!orderResult.success) {
+                showToast('订单创建失败：' + orderResult.error, 'error');
+                return;
+            }
+
+            currentUser = updateResult.user;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+
+            showToast(`购买成功！获得 ${quantity.toFixed(8)} ${currentCoin.symbol}`, 'success');
+            setTimeout(() => closeBuyModal(), 1500);
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                Auth.logout();
+                location.href = 'index.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

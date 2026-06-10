@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>充值 - Space Global</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">🚀</div>
+            <span>Space Global</span>
+        </div>
+        <div class="nav-links">
+            <a href="user-dashboard.html">个人中心</a>
+            <a href="products.html">产品大厅</a>
+            <a href="recharge.html" class="active">充值</a>
+            <a href="withdraw.html">提现</a>
+            <a href="transactions.html">交易记录</a>
+        </div>
+        <div class="user-info">
+            <span class="balance-badge" id="balanceDisplay">$0.00</span>
+            <span id="userName">用户</span>
+            <button class="btn btn-secondary" onclick="logout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">💰 账户充值</h1>
+        </div>
+
+        <div class="alert alert-warning">
+            ⚠️ 最低充值金额为 <strong>$1,500 USD</strong>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+            <div class="card">
+                <div class="card-title">📱 商家收款码</div>
+                <div style="text-align: center;">
+                    <div class="qr-image" id="merchantQRBox" style="width: 280px; height: 280px; margin: 0 auto 16px;">
+                        <span class="placeholder">请联系管理员<br>配置收款码</span>
+                    </div>
+                    <div style="font-size: 13px; color: var(--text-secondary);">
+                        请使用对应支付软件扫描上方二维码完成支付
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">💵 提交充值申请</div>
+                <form id="rechargeForm" onsubmit="submitRecharge(event)">
+                    <div class="form-group">
+                        <label class="form-label">充值金额 (USD) *</label>
+                        <input type="number" class="form-input" id="rechargeAmount" min="1500" step="100" placeholder="最低 $1500" required>
+                        <div class="form-hint">起充金额: $1,500</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">快捷选择</label>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(1500)">$1,500</button>
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(3000)">$3,000</button>
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(5000)">$5,000</button>
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(10000)">$10,000</button>
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(20000)">$20,000</button>
+                            <button type="button" class="btn btn-secondary" onclick="setAmount(50000)">$50,000</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">支付方式 *</label>
+                        <select class="form-select" id="rechargeMethod" required>
+                            <option value="">请选择支付方式</option>
+                            <option value="usdt">USDT (TRC20)</option>
+                            <option value="alipay">支付宝</option>
+                            <option value="wechat">微信支付</option>
+                            <option value="bank">银行卡转账</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">交易凭证 (选填)</label>
+                        <input type="file" class="form-input" id="rechargeProof" accept="image/*">
+                        <div class="form-hint">上传支付成功截图，便于快速到账</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">备注 (选填)</label>
+                        <textarea class="form-textarea" id="rechargeNote" rows="2" placeholder="交易单号或其他说明"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-lg">提交充值申请</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📋 充值记录</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>金额</th>
+                            <th>支付方式</th>
+                            <th>状态</th>
+                            <th>凭证</th>
+                            <th>备注</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rechargeList">
+                        <tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function init() {
+            currentUser = Auth.getCurrentUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+            currentUser = await Auth.refreshUser();
+            document.getElementById('userName').textContent = currentUser.username;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+
+            await loadMerchantQR();
+            await loadRecharges();
+        }
+
+        async function loadMerchantQR() {
+            const qr = await Settings.get('merchantQR');
+            if (qr) {
+                document.getElementById('merchantQRBox').innerHTML = `<img src="${qr}" alt="商家收款码">`;
+            }
+        }
+
+        function setAmount(amt) {
+            document.getElementById('rechargeAmount').value = amt;
+        }
+
+        async function loadRecharges() {
+            const recharges = await Recharges.getByUser(currentUser.id);
+            const tbody = document.getElementById('rechargeList');
+            if (!recharges.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">暂无充值记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = recharges.map(r => {
+                const statusBadge = r.status === 'approved' ? 'success' : r.status === 'pending' ? 'pending' : 'danger';
+                const statusText = r.status === 'pending' ? '待审核' : r.status === 'approved' ? '已到账' : '已拒绝';
+                return `
+                <tr>
+                    <td>${formatDate(r.created_at)}</td>
+                    <td style="color: var(--success); font-weight: 600;">+${formatMoney(r.amount)}</td>
+                    <td>${methodName(r.method || 'other')}</td>
+                    <td><span class="badge badge-${statusBadge}">${statusText}</span></td>
+                    <td>${r.screenshot ? `<a href="${r.screenshot}" target="_blank" style="color: var(--primary);">查看</a>` : '-'}</td>
+                    <td>${escapeHtml(r.note || '-')}</td>
+                </tr>
+            `}).join('');
+        }
+
+        function methodName(m) {
+            const map = { usdt: 'USDT', alipay: '支付宝', wechat: '微信', bank: '银行转账', other: '其他' };
+            return map[m] || m;
+        }
+
+        async function submitRecharge(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('rechargeAmount').value);
+            const method = document.getElementById('rechargeMethod').value;
+            const note = document.getElementById('rechargeNote').value.trim();
+            const fileInput = document.getElementById('rechargeProof');
+
+            if (amount < 1500) {
+                showToast('最低充值金额为 $1,500', 'error');
+                return;
+            }
+
+            showToast('提交中...', 'info');
+
+            let screenshot = null;
+            if (fileInput.files && fileInput.files[0]) {
+                if (fileInput.files[0].size > 2 * 1024 * 1024) {
+                    showToast('凭证图片不能超过2MB', 'error');
+                    return;
+                }
+                screenshot = await fileToBase64(fileInput.files[0]);
+            }
+
+            const result = await Recharges.create({
+                user_id: currentUser.id,
+                username: currentUser.username,
+                amount,
+                payment_method: method,
+                note,
+                screenshot,
+                status: 'pending'
+            });
+
+            if (result.success) {
+                showToast('充值申请已提交，等待管理员审核', 'success');
+                document.getElementById('rechargeForm').reset();
+                await loadRecharges();
+            } else {
+                showToast('提交失败：' + (result.error?.message || '未知错误'), 'error');
+            }
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                Auth.logout();
+                location.href = 'index.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

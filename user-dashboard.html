@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - Space Global</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">🚀</div>
+            <span>Space Global</span>
+        </div>
+        <div class="nav-links">
+            <a href="user-dashboard.html" class="active">个人中心</a>
+            <a href="products.html">产品大厅</a>
+            <a href="recharge.html">充值</a>
+            <a href="withdraw.html">提现</a>
+            <a href="transactions.html">交易记录</a>
+        </div>
+        <div class="user-info">
+            <span class="balance-badge" id="balanceDisplay">$0.00</span>
+            <span id="userName">用户</span>
+            <button class="btn btn-secondary" onclick="logout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">个人中心 Dashboard</h1>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">账户余额 Balance</div>
+                <div class="stat-value" id="statBalance">$0.00</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">累计充值 Total Recharge</div>
+                <div class="stat-value" id="statRecharge">$0.00</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">累计消费 Total Spent</div>
+                <div class="stat-value" id="statSpent">$0.00</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">累计提现 Total Withdraw</div>
+                <div class="stat-value" id="statWithdraw">$0.00</div>
+            </div>
+        </div>
+
+        <div class="qr-section">
+            <div class="qr-box">
+                <div class="qr-title">💰 商家收款码 (用于充值)</div>
+                <div class="qr-image" id="merchantQRBox">
+                    <span class="placeholder">请联系管理员<br>配置收款码</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;">
+                    请扫码支付后填写充值金额
+                </div>
+            </div>
+
+            <div class="qr-box">
+                <div class="qr-title">💳 我的提现码 (用于提现)</div>
+                <div class="qr-image" id="userQRBox">
+                    <span class="placeholder">未上传<br>请上传收款二维码</span>
+                </div>
+                <div class="qr-upload">
+                    <label class="upload-label">
+                        <input type="file" accept="image/*" onchange="uploadUserQR(event)">
+                        📤 上传我的提现码
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 24px;">
+            <div class="card-title">🚀 快捷操作</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                <button class="btn btn-primary" onclick="location.href='products.html'">🛒 立即购买</button>
+                <button class="btn btn-success" onclick="location.href='recharge.html'">💰 账户充值</button>
+                <button class="btn btn-secondary" onclick="location.href='withdraw.html'">💸 申请提现</button>
+                <button class="btn btn-secondary" onclick="location.href='transactions.html'">📊 交易记录</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📋 最近交易</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>类型</th>
+                            <th>详情</th>
+                            <th>金额</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentTransactions">
+                        <tr><td colspan="5" style="text-align:center; color: var(--text-secondary);">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function init() {
+            currentUser = Auth.getCurrentUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+
+            // 刷新最新用户数据
+            currentUser = await Auth.refreshUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+
+            document.getElementById('userName').textContent = currentUser.username;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+            document.getElementById('statBalance').textContent = formatMoney(currentUser.balance);
+
+            // 加载商家收款码
+            const merchantQR = await Settings.get('merchantQR');
+            if (merchantQR) {
+                document.getElementById('merchantQRBox').innerHTML = `<img src="${merchantQR}" alt="商家收款码">`;
+            }
+
+            // 加载用户提现码
+            if (currentUser.qr_code) {
+                document.getElementById('userQRBox').innerHTML = `<img src="${currentUser.qr_code}" alt="我的提现码">`;
+            }
+
+            // 加载交易数据
+            const [recharges, withdrawals, orders] = await Promise.all([
+                Recharges.getByUser(currentUser.id),
+                Withdrawals.getByUser(currentUser.id),
+                Orders.getByUser(currentUser.id)
+            ]);
+
+            const approvedRecharges = recharges.filter(r => r.status === 'approved');
+            const approvedWithdrawals = withdrawals.filter(w => w.status === 'approved');
+            const totalRecharge = approvedRecharges.reduce((s, r) => s + parseFloat(r.amount), 0);
+            const totalSpent = orders.reduce((s, o) => s + parseFloat(o.amount_usd), 0);
+            const totalWithdraw = approvedWithdrawals.reduce((s, w) => s + parseFloat(w.amount), 0);
+
+            document.getElementById('statRecharge').textContent = formatMoney(totalRecharge);
+            document.getElementById('statSpent').textContent = formatMoney(totalSpent);
+            document.getElementById('statWithdraw').textContent = formatMoney(totalWithdraw);
+
+            // 最近交易
+            const allTxns = [
+                ...recharges.map(r => ({ ...r, type: '充值' })),
+                ...withdrawals.map(w => ({ ...w, type: '提现' })),
+                ...orders.map(o => ({ ...o, type: '消费' }))
+            ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
+
+            const recentHTML = allTxns.length ? allTxns.map(t => {
+                let detail = '-';
+                if (t.product_name) {
+                    detail = t.product_name;
+                    if (t.quantity) detail += ' × ' + (parseFloat(t.quantity) < 1 ? parseFloat(t.quantity).toFixed(8) : t.quantity);
+                } else if (t.type === '充值') {
+                    detail = '账户充值';
+                } else if (t.type === '提现') {
+                    detail = '余额提现';
+                }
+                return `
+                <tr>
+                    <td>${formatDate(t.created_at)}</td>
+                    <td>${t.type}</td>
+                    <td>${detail}</td>
+                    <td>${formatMoney(t.amount_usd || t.amount)}</td>
+                    <td><span class="badge badge-${t.status === 'approved' || t.status === 'completed' ? 'success' : t.status === 'pending' ? 'pending' : 'danger'}">
+                        ${t.status === 'pending' ? '待处理' : t.status === 'approved' || t.status === 'completed' ? '已完成' : '已拒绝'}
+                    </span></td>
+                </tr>
+            `}).join('') : '<tr><td colspan="5" style="text-align:center; color: var(--text-secondary);">暂无交易</td></tr>';
+
+            document.getElementById('recentTransactions').innerHTML = recentHTML;
+        }
+
+        async function uploadUserQR(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            if (file.size > 2 * 1024 * 1024) {
+                showToast('图片大小不能超过2MB', 'error');
+                return;
+            }
+
+            try {
+                const base64 = await fileToBase64(file);
+                const result = await Auth.updateProfile({ qr_code: base64 });
+                if (result.success) {
+                    currentUser = result.user;
+                    document.getElementById('userQRBox').innerHTML = `<img src="${base64}" alt="我的提现码">`;
+                    showToast('提现码上传成功！', 'success');
+                } else {
+                    showToast('上传失败：' + result.error, 'error');
+                }
+            } catch (err) {
+                showToast('上传失败：' + err.message, 'error');
+            }
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                Auth.logout();
+                location.href = 'index.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

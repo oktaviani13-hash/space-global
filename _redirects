@@ -1,0 +1,7 @@
+# Space Global 路由规则
+# 用户访问 /admin 直接显示后台登录页（无后缀的漂亮 URL）
+/admin          /admin-login.html   200
+/admin/         /admin-login.html   200
+
+# 备用：/admin-panel 直接进管理面板（已登录会用）
+/admin/panel    /admin.html         200

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Global - 数字资产交易平台</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-box">
+            <div class="auth-logo">
+                <div class="auth-logo-icon">🚀</div>
+                <div class="auth-title">Space Global</div>
+                <div class="auth-subtitle">全球数字资产交易平台</div>
+            </div>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" onclick="switchTab('login')">登录 Login</button>
+                <button class="auth-tab" onclick="switchTab('register')">注册 Register</button>
+            </div>
+
+            <!-- 登录表单 -->
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">用户名 Username</label>
+                    <input type="text" class="form-input" id="loginUsername" required placeholder="请输入用户名">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">密码 Password</label>
+                    <input type="password" class="form-input" id="loginPassword" required placeholder="请输入密码">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">登 录</button>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label class="form-label">用户名 Username *</label>
+                    <input type="text" class="form-input" id="regUsername" required placeholder="3-20个字符">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">邮箱 Email *</label>
+                    <input type="email" class="form-input" id="regEmail" required placeholder="example@email.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">密码 Password *</label>
+                    <input type="password" class="form-input" id="regPassword" required placeholder="至少6位">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">确认密码 Confirm *</label>
+                    <input type="password" class="form-input" id="regPassword2" required placeholder="再次输入密码">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">手机号 Phone (选填)</label>
+                    <input type="text" class="form-input" id="regPhone" placeholder="+1 234 567 8900">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">注 册</button>
+            </form>
+
+            <div style="text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-secondary);">
+                ☁️ 数据云端保存，换设备也能登录
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        function switchTab(tab) {
+            document.querySelectorAll('.auth-tab').forEach((t, i) => {
+                t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+            });
+            document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            if (!username || !password) {
+                showToast('请填写用户名和密码', 'error');
+                return;
+            }
+
+            showToast('登录中...', 'info');
+            const result = await Auth.login(username, password);
+            if (result.success) {
+                showToast('登录成功！', 'success');
+                setTimeout(() => location.href = 'user-dashboard.html', 800);
+            } else {
+                showToast(result.error || '登录失败', 'error');
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById('regUsername').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const password2 = document.getElementById('regPassword2').value;
+            const phone = document.getElementById('regPhone').value.trim();
+
+            if (username.length < 3 || username.length > 20) {
+                showToast('用户名长度应为3-20个字符', 'error');
+                return;
+            }
+            if (password.length < 6) {
+                showToast('密码至少6位', 'error');
+                return;
+            }
+            if (password !== password2) {
+                showToast('两次密码输入不一致', 'error');
+                return;
+            }
+
+            showToast('注册中...', 'info');
+            const result = await Auth.register(username, email, password, phone);
+            if (result.success) {
+                showToast('注册成功！正在进入...', 'success');
+                setTimeout(() => location.href = 'user-dashboard.html', 800);
+            } else {
+                showToast(result.error || '注册失败', 'error');
+            }
+        }
+
+        // 如果已登录，自动跳转
+        if (Auth.getCurrentUser()) {
+            location.href = 'user-dashboard.html';
+        }
+    </script>
+</body>
+</html>

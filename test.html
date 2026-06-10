@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>🔍 系统自检 - 纯 fetch 版</title>
+    <style>
+        body { background: #0a0a0a; color: #fff; font-family: -apple-system, sans-serif; padding: 30px 20px; max-width: 800px; margin: 0 auto; line-height: 1.7; }
+        h1 { color: #d4af37; }
+        .check { background: #1a1a1a; border-left: 4px solid #444; padding: 14px 18px; margin: 10px 0; border-radius: 6px; font-size: 15px; }
+        .pass { border-left-color: #10b981; }
+        .fail { border-left-color: #ef4444; }
+        .warn { border-left-color: #f59e0b; }
+        .loading { border-left-color: #3b82f6; }
+        pre { background: #000; padding: 12px; border-radius: 4px; overflow-x: auto; font-size: 12px; color: #fbbf24; margin-top: 8px; white-space: pre-wrap; }
+        .btn { background: #d4af37; color: #000; border: none; padding: 12px 24px; font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer; margin: 8px 8px 8px 0; }
+    </style>
+</head>
+<body>
+    <h1>🔍 系统自检 (纯 fetch 版)</h1>
+    <p>不依赖任何外部 JS 库，直接用浏览器原生 fetch 测试 Supabase REST API</p>
+    <button class="btn" onclick="run()">🚀 开始检测</button>
+    <div id="r"></div>
+    <script>
+    const URL_BASE = 'https://jegmqyoauyfpyfxnvujb.supabase.co';
+    const KEY = 'sb_publishable_LKqMSKgoIdnfRl21oY_bcg_4QBaql7o';
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    function add(html, type) {
+        const d = document.createElement('div');
+        d.className = 'check ' + type;
+        d.innerHTML = html;
+        document.getElementById('r').appendChild(d);
+    }
+
+    async function run() {
+        document.getElementById('r').innerHTML = '';
+        add('⏳ 1️⃣ 测试 fetch 是否可用...', 'loading');
+        await sleep(200);
+        if (typeof fetch === 'undefined') {
+            add('❌ 1️⃣ 浏览器不支持 fetch（极老浏览器）', 'fail');
+            return;
+        }
+        add('✅ 1️⃣ fetch 可用', 'pass');
+
+        add('⏳ 2️⃣ 测试到 Supabase 的网络连通性 (15秒超时)...', 'loading');
+        try {
+            const t = Date.now();
+            const r = await Promise.race([
+                fetch(`${URL_BASE}/rest/v1/`, { method: 'GET', headers: { 'apikey': KEY, 'Authorization': `Bearer ${KEY}` }}),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('15秒无响应')), 15000))
+            ]);
+            const ms = Date.now() - t;
+            if (r.status === 200 || r.status === 404) {
+                add('✅ 2️⃣ 网络通！HTTP ' + r.status + ' (耗时 ' + ms + 'ms)', 'pass');
+            } else {
+                add('⚠️ 2️⃣ 状态码: ' + r.status + ' (耗时 ' + ms + 'ms)', 'warn');
+            }
+        } catch (e) {
+            add('❌ 2️⃣ 网络不通: ' + e.message + '<pre>可能原因:\n• 需要翻墙才能访问 Supabase\n• 公司/校园网屏蔽\n• 域名错误\n\n测试地址: ' + URL_BASE + '</pre>', 'fail');
+            return;
+        }
+
+        add('⏳ 3️⃣ 查询 users 表 (验证 RLS)...', 'loading');
+        try {
+            const r = await fetch(`${URL_BASE}/rest/v1/users?select=*&limit=5`, {
+                headers: { 'apikey': KEY, 'Authorization': `Bearer ${KEY}` }
+            });
+            const data = await r.json();
+            if (r.ok) {
+                add('✅ 3️⃣ users 表可访问 (共 ' + data.length + ' 条记录)<pre>' + JSON.stringify(data, null, 2) + '</pre>', 'pass');
+            } else {
+                add('❌ 3️⃣ 查询失败: ' + (data.message || r.status) + '<pre>' + JSON.stringify(data, null, 2) + '</pre>', 'fail');
+                return;
+            }
+        } catch (e) {
+            add('❌ 3️⃣ 异常: ' + e.message, 'fail');
+            return;
+        }
+
+        add('⏳ 4️⃣ 模拟注册 (插入测试账号)...', 'loading');
+        try {
+            const u = 'autotest_' + Date.now();
+            const r = await fetch(`${URL_BASE}/rest/v1/users`, {
+                method: 'POST',
+                headers: {
+                    'apikey': KEY, 'Authorization': `Bearer ${KEY}`,
+                    'Content-Type': 'application/json', 'Prefer': 'return=representation'
+                },
+                body: JSON.stringify({ username: u, email: u + '@auto.com', password: 'test123', balance: 0, role: 'user' })
+            });
+            const data = await r.json();
+            if (r.ok) {
+                add('✅ 4️⃣ 注册成功！id=' + data[0].id, 'pass');
+                await fetch(`${URL_BASE}/rest/v1/users?id=eq.${data[0].id}`, {
+                    method: 'DELETE', headers: { 'apikey': KEY, 'Authorization': `Bearer ${KEY}` }
+                });
+                add('🧹 测试账号已清理', 'pass');
+                add('<br><b style="color:#10b981;font-size:18px">🎉 全部通过！你的系统完全正常！</b><br>问题就是 supabase-js 库版本不兼容。换新版（纯 fetch 版）就能用。', 'pass');
+            } else {
+                add('❌ 4️⃣ 注册失败: ' + (data.message || r.status) + '<pre>' + JSON.stringify(data, null, 2) + '</pre>', 'fail');
+            }
+        } catch (e) {
+            add('❌ 4️⃣ 异常: ' + e.message, 'fail');
+        }
+    }
+    </script>
+</body>
+</html>

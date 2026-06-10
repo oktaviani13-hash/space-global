@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交易记录 - Space Global</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">🚀</div>
+            <span>Space Global</span>
+        </div>
+        <div class="nav-links">
+            <a href="user-dashboard.html">个人中心</a>
+            <a href="products.html">产品大厅</a>
+            <a href="recharge.html">充值</a>
+            <a href="withdraw.html">提现</a>
+            <a href="transactions.html" class="active">交易记录</a>
+        </div>
+        <div class="user-info">
+            <span class="balance-badge" id="balanceDisplay">$0.00</span>
+            <span id="userName">用户</span>
+            <button class="btn btn-secondary" onclick="logout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">📊 交易记录</h1>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('all', this)">全部</button>
+            <button class="tab" onclick="switchTab('recharge', this)">充值</button>
+            <button class="tab" onclick="switchTab('order', this)">消费</button>
+            <button class="tab" onclick="switchTab('withdraw', this)">提现</button>
+        </div>
+
+        <div class="card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>类型</th>
+                            <th>详情</th>
+                            <th>金额</th>
+                            <th>状态</th>
+                            <th>备注</th>
+                        </tr>
+                    </thead>
+                    <tbody id="txnList">
+                        <tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function init() {
+            currentUser = Auth.getCurrentUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+            currentUser = await Auth.refreshUser();
+            document.getElementById('userName').textContent = currentUser.username;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+            await renderTransactions('all');
+        }
+
+        async function switchTab(type, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            await renderTransactions(type);
+        }
+
+        async function renderTransactions(type) {
+            const [recharges, withdrawals, orders] = await Promise.all([
+                Recharges.getByUser(currentUser.id),
+                Withdrawals.getByUser(currentUser.id),
+                Orders.getByUser(currentUser.id)
+            ]);
+
+            let all = [];
+            if (type === 'all' || type === 'recharge') {
+                all = all.concat(recharges.map(r => ({ ...r, txnType: 'recharge', label: '充值', t: r.created_at })));
+            }
+            if (type === 'all' || type === 'order') {
+                all = all.concat(orders.map(o => ({ ...o, txnType: 'order', label: '消费', t: o.created_at })));
+            }
+            if (type === 'all' || type === 'withdraw') {
+                all = all.concat(withdrawals.map(w => ({ ...w, txnType: 'withdraw', label: '提现', t: w.created_at })));
+            }
+
+            all.sort((a, b) => new Date(b.t) - new Date(a.t));
+
+            const tbody = document.getElementById('txnList');
+            if (!all.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">暂无记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = all.map(item => {
+                let amountHtml = '';
+                let detail = '-';
+                if (item.txnType === 'recharge') {
+                    amountHtml = `<span style="color: var(--success);">+${formatMoney(item.amount)}</span>`;
+                    detail = methodName(item.method);
+                } else if (item.txnType === 'order') {
+                    amountHtml = `<span style="color: var(--danger);">-${formatMoney(item.amount_usd)}</span>`;
+                    const qty = parseFloat(item.quantity);
+                    detail = `${escapeHtml(item.product_name || '')} × ${qty < 1 ? qty.toFixed(8) : qty}`;
+                } else if (item.txnType === 'withdraw') {
+                    amountHtml = `<span style="color: var(--warning);">-${formatMoney(item.net_amount)}</span>`;
+                    detail = methodName(item.method);
+                }
+
+                const statusMap = {
+                    pending: ['badge-pending', '待审核'],
+                    approved: ['badge-success', '已完成'],
+                    completed: ['badge-success', '已完成'],
+                    rejected: ['badge-danger', '已拒绝']
+                };
+                const [cls, txt] = statusMap[item.status] || ['badge-info', item.status];
+
+                return `
+                    <tr>
+                        <td>${formatDate(item.t)}</td>
+                        <td><span class="badge badge-info">${item.label}</span></td>
+                        <td>${detail}</td>
+                        <td>${amountHtml}</td>
+                        <td><span class="badge ${cls}">${txt}</span></td>
+                        <td>${escapeHtml(item.note || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function methodName(m) {
+            const map = { usdt: 'USDT', alipay: '支付宝', wechat: '微信', bank: '银行转账', other: '其他' };
+            return map[m] || m;
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                Auth.logout();
+                location.href = 'index.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

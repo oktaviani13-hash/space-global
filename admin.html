@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Global Admin - 管理控制台</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon" style="background: linear-gradient(135deg, #ff3d57, #c00);">🔐</div>
+            <span>Space Global Admin</span>
+        </div>
+        <div class="nav-links">
+            <a href="admin.html" class="active" data-tab="dashboard">概览</a>
+            <a href="#" data-tab="products">币种管理</a>
+            <a href="#" data-tab="recharges">充值审核</a>
+            <a href="#" data-tab="withdrawals">提现审核</a>
+            <a href="#" data-tab="orders">订单管理</a>
+            <a href="#" data-tab="users">用户管理</a>
+            <a href="#" data-tab="settings">系统设置</a>
+        </div>
+        <div class="user-info">
+            <span id="adminName">admin</span>
+            <button class="btn btn-secondary" onclick="adminLogout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- 概览 -->
+        <div id="tab-dashboard" class="tab-content active">
+            <div class="page-header">
+                <h1 class="page-title">📊 数据概览</h1>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">注册用户</div>
+                    <div class="stat-value" id="statUsers">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">币种数量</div>
+                    <div class="stat-value" id="statProducts">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">待审核充值</div>
+                    <div class="stat-value" style="color: var(--warning);" id="statPendingRecharge">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">待审核提现</div>
+                    <div class="stat-value" style="color: var(--warning);" id="statPendingWithdraw">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">累计充值 (USD)</div>
+                    <div class="stat-value" id="statTotalRecharge">$0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">累计消费 (USD)</div>
+                    <div class="stat-value" id="statTotalSpent">$0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">累计提现 (USD)</div>
+                    <div class="stat-value" id="statTotalWithdraw">$0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">用户余额合计</div>
+                    <div class="stat-value" id="statPlatformBalance">$0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🚀 快速入口</div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                    <button class="btn btn-primary" onclick="switchAdminTab('products')">📦 管理币种</button>
+                    <button class="btn btn-warning" style="background: var(--warning); color: #000;" onclick="switchAdminTab('recharges')">💰 审核充值</button>
+                    <button class="btn btn-warning" style="background: var(--warning); color: #000;" onclick="switchAdminTab('withdrawals')">💸 审核提现</button>
+                    <button class="btn btn-secondary" onclick="switchAdminTab('settings')">⚙️ 收款码设置</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 币种管理 -->
+        <div id="tab-products" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">📦 币种管理</h1>
+                <div>
+                    <button class="btn btn-secondary" onclick="initDefaultCoinsFromUI()">🔄 一键初始化110个币种</button>
+                    <button class="btn btn-primary" onclick="openProductModal()">+ 新增币种</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>币种</th>
+                                <th>分类</th>
+                                <th>价格 (USD)</th>
+                                <th>24h%</th>
+                                <th>市值</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 充值审核 -->
+        <div id="tab-recharges" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">💰 充值审核</h1>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>用户</th>
+                                <th>金额</th>
+                                <th>方式</th>
+                                <th>状态</th>
+                                <th>凭证</th>
+                                <th>备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rechargeList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提现审核 -->
+        <div id="tab-withdrawals" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">💸 提现审核</h1>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>用户</th>
+                                <th>申请金额</th>
+                                <th>手续费</th>
+                                <th>实际到账</th>
+                                <th>方式</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="withdrawList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 订单管理 -->
+        <div id="tab-orders" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">🧾 订单管理</h1>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>用户</th>
+                                <th>币种</th>
+                                <th>数量</th>
+                                <th>金额 (USD)</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 用户管理 -->
+        <div id="tab-users" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">👥 用户管理</h1>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>用户名</th>
+                                <th>邮箱</th>
+                                <th>手机</th>
+                                <th>余额</th>
+                                <th>提现码</th>
+                                <th>注册时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统设置 -->
+        <div id="tab-settings" class="tab-content">
+            <div class="page-header">
+                <h1 class="page-title">⚙️ 系统设置</h1>
+            </div>
+
+            <div class="card">
+                <div class="card-title">💰 商家收款码 (用于客户充值)</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center;">
+                    <div>
+                        <div class="qr-image" id="adminMerchantQR" style="width: 240px; height: 240px; margin: 0 auto;">
+                            <span class="placeholder">未设置</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="upload-label" style="display: block; text-align: center; padding: 20px;">
+                            <input type="file" accept="image/*" onchange="uploadMerchantQR(event)">
+                            📤 点击上传商家收款码
+                        </label>
+                        <div class="form-hint" style="margin-top: 12px; text-align: center;">
+                            建议尺寸 300×300，大小不超过 2MB
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🔐 修改管理员密码</div>
+                <form onsubmit="changePassword(event)" style="max-width: 400px;">
+                    <div class="form-group">
+                        <label class="form-label">当前密码</label>
+                        <input type="password" class="form-input" id="currentPassword" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">新密码</label>
+                        <input type="password" class="form-input" id="newPassword" required minlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">确认密码</label>
+                        <input type="password" class="form-input" id="newPassword2" required minlength="6">
+                    </div>
+                    <button type="submit" class="btn btn-primary">修改密码</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 币种编辑模态框 -->
+    <div class="modal-overlay" id="productModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="productModalTitle">新增币种</div>
+                <button class="modal-close" onclick="closeProductModal()">×</button>
+            </div>
+            <form onsubmit="saveProduct(event)">
+                <input type="hidden" id="productId">
+                <div class="form-group">
+                    <label class="form-label">币种名称 *</label>
+                    <input type="text" class="form-input" id="productName" required placeholder="如: Bitcoin">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">代号 Symbol *</label>
+                    <input type="text" class="form-input" id="productSymbol" required placeholder="如: BTC" maxlength="10">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">图标</label>
+                    <input type="text" class="form-input" id="productIcon" placeholder="₿" maxlength="2">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">市值排名</label>
+                    <input type="number" class="form-input" id="productRank" min="1" placeholder="1">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">分类</label>
+                    <select class="form-select" id="productCategory">
+                        <option value="major">主流币</option>
+                        <option value="stable">稳定币</option>
+                        <option value="meme">MEME 币</option>
+                        <option value="defi">DeFi</option>
+                        <option value="layer2">Layer 2</option>
+                        <option value="metaverse">元宇宙</option>
+                        <option value="ai">AI 概念</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">当前价格 (USD) *</label>
+                    <input type="number" class="form-input" id="productPrice" required min="0" step="0.00000001" placeholder="67500">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">24h 涨跌幅 (%)</label>
+                    <input type="number" class="form-input" id="productChange24h" step="0.01" placeholder="2.34">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">市值 (USD)</label>
+                    <input type="number" class="form-input" id="productMarketCap" min="0" placeholder="1330000000000">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">24h 成交量 (USD)</label>
+                    <input type="number" class="form-input" id="productVolume24h" min="0" placeholder="28500000000">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">保存</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提现详情模态框 -->
+    <div class="modal-overlay" id="withdrawModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">提现详情</div>
+                <button class="modal-close" onclick="closeWithdrawModal()">×</button>
+            </div>
+            <div id="withdrawDetail"></div>
+        </div>
+    </div>
+
+    <!-- 凭证查看模态框 -->
+    <div class="modal-overlay" id="proofModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">充值凭证</div>
+                <button class="modal-close" onclick="closeProofModal()">×</button>
+            </div>
+            <div id="proofDetail" style="text-align: center;"></div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        // 缓存
+        let cachedUsers = [];
+        let cachedProducts = [];
+        let cachedRecharges = [];
+        let cachedWithdrawals = [];
+        let cachedOrders = [];
+        let currentAdmin = null;
+
+        async function init() {
+            currentAdmin = Auth.getCurrentAdmin();
+            if (!currentAdmin) {
+                location.href = 'admin-login.html';
+                return;
+            }
+            document.getElementById('adminName').textContent = currentAdmin.username;
+
+            await refreshAllData();
+            renderDashboard();
+            renderProducts();
+            renderRecharges();
+            renderWithdrawals();
+            renderOrders();
+            renderUsers();
+            await renderSettings();
+
+            // Tab 切换
+            document.querySelectorAll('[data-tab]').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    switchAdminTab(link.dataset.tab);
+                });
+            });
+        }
+
+        async function refreshAllData() {
+            const [users, products, recharges, withdrawals, orders] = await Promise.all([
+                Users.getAll(),
+                Products.getAll(),
+                Recharges.getAll(),
+                Withdrawals.getAll(),
+                Orders.getAll()
+            ]);
+            cachedUsers = users || [];
+            cachedProducts = products || [];
+            cachedRecharges = recharges || [];
+            cachedWithdrawals = withdrawals || [];
+            cachedOrders = orders || [];
+        }
+
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('[data-tab]').forEach(a => a.classList.remove('active'));
+            const target = document.getElementById('tab-' + tab);
+            if (target) target.classList.add('active');
+            const link = document.querySelector(`[data-tab="${tab}"]`);
+            if (link) link.classList.add('active');
+        }
+
+        function renderDashboard() {
+            document.getElementById('statUsers').textContent = cachedUsers.length;
+            document.getElementById('statProducts').textContent = cachedProducts.length;
+            document.getElementById('statPendingRecharge').textContent = cachedRecharges.filter(r => r.status === 'pending').length;
+            document.getElementById('statPendingWithdraw').textContent = cachedWithdrawals.filter(w => w.status === 'pending').length;
+            const totalRecharge = cachedRecharges.filter(r => r.status === 'approved').reduce((s, r) => s + parseFloat(r.amount || 0), 0);
+            const totalSpent = cachedOrders.reduce((s, o) => s + parseFloat(o.amount_usd || 0), 0);
+            const totalWithdraw = cachedWithdrawals.filter(w => w.status === 'approved').reduce((s, w) => s + parseFloat(w.amount || 0), 0);
+            const platformBalance = cachedUsers.reduce((s, u) => s + parseFloat(u.balance || 0), 0);
+            document.getElementById('statTotalRecharge').textContent = formatMoney(totalRecharge);
+            document.getElementById('statTotalSpent').textContent = formatMoney(totalSpent);
+            document.getElementById('statTotalWithdraw').textContent = formatMoney(totalWithdraw);
+            document.getElementById('statPlatformBalance').textContent = formatMoney(platformBalance);
+        }
+
+        function renderProducts() {
+            const tbody = document.getElementById('productList');
+            if (!cachedProducts.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--text-secondary); padding: 30px;">暂无币种，点击右上角"一键初始化"</td></tr>';
+                return;
+            }
+            const catMap = { major: '主流币', stable: '稳定币', meme: 'MEME', defi: 'DeFi', layer2: 'Layer2', metaverse: '元宇宙', ai: 'AI' };
+            tbody.innerHTML = cachedProducts.map(p => {
+                const changeVal = parseFloat(p.change_24h) || 0;
+                const isUp = changeVal >= 0;
+                return `
+                <tr>
+                    <td style="color: var(--text-secondary);">#${p.rank || '-'}</td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 18px;">${p.icon || '🪙'}</span>
+                            <div>
+                                <div style="font-weight: 600;">${escapeHtml(p.name)}</div>
+                                <div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(p.symbol)}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="badge badge-info">${catMap[p.category] || p.category || '-'}</span></td>
+                    <td style="color: var(--primary); font-weight: 600;">${formatMoney(p.price)}</td>
+                    <td style="color: ${isUp ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${isUp ? '▲' : '▼'} ${Math.abs(changeVal).toFixed(2)}%</td>
+                    <td style="font-size: 12px;">$${formatBigNumber(p.market_cap || 0)}</td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="editProduct('${p.id}')" style="padding: 4px 8px; font-size: 11px;">编辑</button>
+                        <button class="btn btn-danger" onclick="deleteProduct('${p.id}')" style="padding: 4px 8px; font-size: 11px;">删除</button>
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function openProductModal(id) {
+            const modal = document.getElementById('productModal');
+            const title = document.getElementById('productModalTitle');
+            if (id) {
+                const p = cachedProducts.find(x => x.id == id);
+                if (!p) return;
+                title.textContent = '编辑币种';
+                document.getElementById('productId').value = p.id;
+                document.getElementById('productName').value = p.name;
+                document.getElementById('productSymbol').value = p.symbol;
+                document.getElementById('productIcon').value = p.icon || '';
+                document.getElementById('productPrice').value = p.price;
+                document.getElementById('productChange24h').value = p.change_24h || 0;
+                document.getElementById('productMarketCap').value = p.market_cap || 0;
+                document.getElementById('productVolume24h').value = p.volume_24h || 0;
+                document.getElementById('productRank').value = p.rank || 999;
+                document.getElementById('productCategory').value = p.category || 'major';
+            } else {
+                title.textContent = '新增币种';
+                document.getElementById('productId').value = '';
+                document.getElementById('productName').value = '';
+                document.getElementById('productSymbol').value = '';
+                document.getElementById('productIcon').value = '';
+                document.getElementById('productPrice').value = '';
+                document.getElementById('productChange24h').value = 0;
+                document.getElementById('productMarketCap').value = 0;
+                document.getElementById('productVolume24h').value = 0;
+                document.getElementById('productRank').value = 999;
+                document.getElementById('productCategory').value = 'major';
+            }
+            modal.classList.add('active');
+        }
+
+        function closeProductModal() {
+            document.getElementById('productModal').classList.remove('active');
+        }
+
+        async function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('productId').value;
+            const data = {
+                name: document.getElementById('productName').value.trim(),
+                symbol: document.getElementById('productSymbol').value.trim().toUpperCase(),
+                icon: document.getElementById('productIcon').value.trim() || '🪙',
+                price: parseFloat(document.getElementById('productPrice').value),
+                change_24h: parseFloat(document.getElementById('productChange24h').value) || 0,
+                market_cap: parseFloat(document.getElementById('productMarketCap').value) || 0,
+                volume_24h: parseFloat(document.getElementById('productVolume24h').value) || 0,
+                rank: parseInt(document.getElementById('productRank').value) || 999,
+                category: document.getElementById('productCategory').value
+            };
+
+            if (id) {
+                const result = await Products.update(id, data);
+                if (result.success) {
+                    showToast('币种已更新', 'success');
+                } else {
+                    showToast('更新失败：' + (result.error?.message || '未知错误'), 'error');
+                    return;
+                }
+            } else {
+                const result = await Products.upsert(data);
+                if (result.success) {
+                    showToast('币种已添加', 'success');
+                } else {
+                    showToast('添加失败：' + (result.error?.message || '未知错误'), 'error');
+                    return;
+                }
+            }
+
+            closeProductModal();
+            await refreshAllData();
+            renderProducts();
+            renderDashboard();
+        }
+
+        function editProduct(id) { openProductModal(id); }
+
+        async function deleteProduct(id) {
+            if (!confirm('确定删除此币种？')) return;
+            const result = await Products.delete(id);
+            if (result.success) {
+                showToast('已删除', 'success');
+                await refreshAllData();
+                renderProducts();
+                renderDashboard();
+            } else {
+                showToast('删除失败：' + (result.error?.message || '未知错误'), 'error');
+            }
+        }
+
+        async function initDefaultCoinsFromUI() {
+            if (!confirm('将初始化 110 个币种到云端数据库，已存在的会跳过。是否继续？')) return;
+            // initDefaultCoins 内部已 showToast 成功/失败提示，返回实际写入条数
+            const inserted = await initDefaultCoins();
+            if (inserted > 0) {
+                await refreshAllData();
+                renderProducts();
+                renderDashboard();
+            }
+        }
+
+        function renderRecharges() {
+            const tbody = document.getElementById('rechargeList');
+            const methodMap = { usdt: 'USDT', alipay: '支付宝', wechat: '微信', bank: '银行转账', other: '其他' };
+            if (!cachedRecharges.length) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--text-secondary);">暂无充值记录</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cachedRecharges.map(r => {
+                const statusBadge = r.status === 'approved' ? 'success' : r.status === 'pending' ? 'pending' : 'danger';
+                const statusText = r.status === 'pending' ? '待审核' : r.status === 'approved' ? '已通过' : '已拒绝';
+                return `
+                <tr>
+                    <td>${formatDate(r.created_at)}</td>
+                    <td>${escapeHtml(r.username || '-')}</td>
+                    <td style="color: var(--primary); font-weight: 600;">${formatMoney(r.amount)}</td>
+                    <td>${methodMap[r.payment_method] || r.payment_method || '-'}</td>
+                    <td><span class="badge badge-${statusBadge}">${statusText}</span></td>
+                    <td>${r.screenshot ? `<button class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;" onclick="viewProof('${r.id}')">查看</button>` : '-'}</td>
+                    <td>${escapeHtml(r.note || '-')}</td>
+                    <td>
+                        ${r.status === 'pending' ? `
+                            <button class="btn btn-success" onclick="approveRecharge('${r.id}')" style="padding: 4px 12px; font-size: 12px;">通过</button>
+                            <button class="btn btn-danger" onclick="rejectRecharge('${r.id}')" style="padding: 4px 12px; font-size: 12px;">拒绝</button>
+                        ` : '-'}
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function viewProof(id) {
+            const r = cachedRecharges.find(x => x.id == id);
+            if (!r || !r.screenshot) return;
+            document.getElementById('proofDetail').innerHTML = `<img src="${r.screenshot}" style="max-width: 100%; max-height: 70vh; border-radius: 8px;">`;
+            document.getElementById('proofModal').classList.add('active');
+        }
+
+        function closeProofModal() {
+            document.getElementById('proofModal').classList.remove('active');
+        }
+
+        async function approveRecharge(id) {
+            if (!confirm('确定通过此充值？将增加用户余额')) return;
+            const recharge = cachedRecharges.find(r => r.id == id);
+            if (!recharge) return;
+
+            // 更新充值状态
+            const updateResult = await Recharges.update(id, { status: 'approved' });
+            if (!updateResult.success) {
+                showToast('操作失败：' + (updateResult.error?.message || '未知错误'), 'error');
+                return;
+            }
+
+            // 增加用户余额
+            const userData = await Users.getById(recharge.user_id);
+            if (userData) {
+                const newBalance = parseFloat(userData.balance || 0) + parseFloat(recharge.amount);
+                await Users.updateBalance(recharge.user_id, newBalance);
+            }
+
+            showToast('已通过，余额已到账', 'success');
+            await refreshAllData();
+            renderRecharges();
+            renderDashboard();
+        }
+
+        async function rejectRecharge(id) {
+            if (!confirm('确定拒绝此充值？')) return;
+            const result = await Recharges.update(id, { status: 'rejected' });
+            if (result.success) {
+                showToast('已拒绝', 'success');
+                await refreshAllData();
+                renderRecharges();
+                renderDashboard();
+            } else {
+                showToast('操作失败：' + (result.error?.message || '未知错误'), 'error');
+            }
+        }
+
+        function renderWithdrawals() {
+            const tbody = document.getElementById('withdrawList');
+            const methodMap = { usdt: 'USDT', alipay: '支付宝', wechat: '微信', bank: '银行卡' };
+            if (!cachedWithdrawals.length) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--text-secondary);">暂无提现记录</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cachedWithdrawals.map(w => {
+                const statusBadge = w.status === 'approved' ? 'success' : w.status === 'pending' ? 'pending' : 'danger';
+                const statusText = w.status === 'pending' ? '待审核' : w.status === 'approved' ? '已到账' : '已拒绝';
+                return `
+                <tr>
+                    <td>${formatDate(w.created_at)}</td>
+                    <td>${escapeHtml(w.username || '-')}</td>
+                    <td>${formatMoney(w.amount)}</td>
+                    <td style="color: var(--danger);">${formatMoney(w.fee)}</td>
+                    <td style="color: var(--primary); font-weight: 600;">${formatMoney(w.net_amount)}</td>
+                    <td>${methodMap[w.withdraw_method] || w.withdraw_method || '-'}</td>
+                    <td><span class="badge badge-${statusBadge}">${statusText}</span></td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="viewWithdraw('${w.id}')" style="padding: 4px 12px; font-size: 12px;">查看码</button>
+                        ${w.status === 'pending' ? `
+                            <button class="btn btn-success" onclick="approveWithdraw('${w.id}')" style="padding: 4px 12px; font-size: 12px;">通过</button>
+                            <button class="btn btn-danger" onclick="rejectWithdraw('${w.id}')" style="padding: 4px 12px; font-size: 12px;">拒绝</button>
+                        ` : ''}
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function viewWithdraw(id) {
+            const w = cachedWithdrawals.find(x => x.id == id);
+            if (!w) return;
+            document.getElementById('withdrawDetail').innerHTML = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div class="qr-image" style="width: 260px; height: 260px; margin: 0 auto;">
+                        ${w.qr_image ? `<img src="${w.qr_image}">` : '<span class="placeholder">用户未上传</span>'}
+                    </div>
+                </div>
+                <table style="width: 100%; font-size: 14px;">
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">用户</td><td style="padding: 8px;">${escapeHtml(w.username || '-')}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">申请金额</td><td style="padding: 8px;">${formatMoney(w.amount)}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">手续费</td><td style="padding: 8px;">${formatMoney(w.fee)}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">实际到账</td><td style="padding: 8px; color: var(--primary); font-weight: 600;">${formatMoney(w.net_amount)}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">方式</td><td style="padding: 8px;">${w.withdraw_method}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">联系电话</td><td style="padding: 8px;">${escapeHtml(w.phone || '-')}</td></tr>
+                    <tr><td style="padding: 8px; color: var(--text-secondary);">备注</td><td style="padding: 8px;">${escapeHtml(w.note || '-')}</td></tr>
+                </table>
+            `;
+            document.getElementById('withdrawModal').classList.add('active');
+        }
+
+        function closeWithdrawModal() {
+            document.getElementById('withdrawModal').classList.remove('active');
+        }
+
+        async function approveWithdraw(id) {
+            if (!confirm('确定通过此提现？将扣除用户余额')) return;
+            const withdraw = cachedWithdrawals.find(w => w.id == id);
+            if (!withdraw) return;
+
+            const updateResult = await Withdrawals.update(id, { status: 'approved' });
+            if (!updateResult.success) {
+                showToast('操作失败：' + (updateResult.error?.message || '未知错误'), 'error');
+                return;
+            }
+
+            const userData = await Users.getById(withdraw.user_id);
+            if (userData) {
+                const newBalance = parseFloat(userData.balance || 0) - parseFloat(withdraw.amount);
+                await Users.updateBalance(withdraw.user_id, Math.max(0, newBalance));
+            }
+
+            showToast('提现已通过，余额已扣除', 'success');
+            await refreshAllData();
+            renderWithdrawals();
+            renderDashboard();
+        }
+
+        async function rejectWithdraw(id) {
+            if (!confirm('确定拒绝此提现？')) return;
+            const result = await Withdrawals.update(id, { status: 'rejected' });
+            if (result.success) {
+                showToast('已拒绝', 'success');
+                await refreshAllData();
+                renderWithdrawals();
+                renderDashboard();
+            } else {
+                showToast('操作失败：' + (result.error?.message || '未知错误'), 'error');
+            }
+        }
+
+        function renderOrders() {
+            const tbody = document.getElementById('orderList');
+            if (!cachedOrders.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">暂无订单</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cachedOrders.map(o => {
+                const qty = parseFloat(o.quantity);
+                return `
+                <tr>
+                    <td>${formatDate(o.created_at)}</td>
+                    <td>${escapeHtml(o.username || '-')}</td>
+                    <td>${escapeHtml(o.product_name || o.product_symbol || '-')}</td>
+                    <td>${qty < 1 ? qty.toFixed(8) : qty}</td>
+                    <td style="color: var(--primary); font-weight: 600;">${formatMoney(o.amount_usd)}</td>
+                    <td><span class="badge badge-success">已完成</span></td>
+                </tr>
+            `}).join('');
+        }
+
+        function renderUsers() {
+            const tbody = document.getElementById('userList');
+            if (!cachedUsers.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--text-secondary);">暂无用户</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cachedUsers.map(u => `
+                <tr>
+                    <td><strong>${escapeHtml(u.username)}</strong> ${u.role === 'admin' ? '<span class="badge badge-danger">管理员</span>' : ''}</td>
+                    <td>${escapeHtml(u.email || '-')}</td>
+                    <td>${escapeHtml(u.phone || '-')}</td>
+                    <td style="color: var(--primary); font-weight: 600;">${formatMoney(u.balance)}</td>
+                    <td>${u.qr_code ? '<span class="badge badge-success">已上传</span>' : '<span class="badge badge-pending">未上传</span>'}</td>
+                    <td>${formatDate(u.created_at)}</td>
+                    <td>
+                        ${u.role !== 'admin' ? `
+                            <button class="btn btn-success" onclick="adjustBalance('${u.id}')" style="padding: 4px 12px; font-size: 12px;">调整余额</button>
+                            <button class="btn btn-danger" onclick="deleteUser('${u.id}')" style="padding: 4px 12px; font-size: 12px;">删除</button>
+                        ` : '-'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function adjustBalance(id) {
+            const user = cachedUsers.find(u => u.id == id);
+            if (!user) return;
+            const input = prompt(`调整用户 [${user.username}] 的余额\n当前余额: ${formatMoney(user.balance)}\n\n输入调整金额（正数增加，负数减少）:`, '0');
+            if (input === null) return;
+            const num = parseFloat(input);
+            if (isNaN(num) || num === 0) {
+                showToast('无效金额', 'error');
+                return;
+            }
+            const newBalance = Math.max(0, parseFloat(user.balance) + num);
+            const { error } = await Users.updateBalance(id, newBalance);
+            if (error) {
+                showToast('调整失败：' + error.message, 'error');
+            } else {
+                showToast(`余额已调整: ${num > 0 ? '+' : ''}${formatMoney(num)}`, 'success');
+                await refreshAllData();
+                renderUsers();
+                renderDashboard();
+            }
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('确定删除此用户？相关交易记录将保留')) return;
+            const { error } = await Users.delete(id);
+            if (error) {
+                showToast('删除失败：' + error.message, 'error');
+            } else {
+                showToast('已删除', 'success');
+                await refreshAllData();
+                renderUsers();
+                renderDashboard();
+            }
+        }
+
+        async function renderSettings() {
+            const qr = await Settings.get('merchantQR');
+            if (qr) {
+                document.getElementById('adminMerchantQR').innerHTML = `<img src="${qr}">`;
+            }
+        }
+
+        async function uploadMerchantQR(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 2 * 1024 * 1024) {
+                showToast('图片不能超过2MB', 'error');
+                return;
+            }
+            try {
+                const base64 = await fileToBase64(file);
+                const result = await Settings.set('merchantQR', base64);
+                if (result.success) {
+                    document.getElementById('adminMerchantQR').innerHTML = `<img src="${base64}">`;
+                    showToast('商家收款码已更新', 'success');
+                }
+            } catch (err) {
+                showToast('上传失败：' + err.message, 'error');
+            }
+        }
+
+        async function changePassword(e) {
+            e.preventDefault();
+            const currentPwd = document.getElementById('currentPassword').value;
+            const p1 = document.getElementById('newPassword').value;
+            const p2 = document.getElementById('newPassword2').value;
+            if (p1 !== p2) {
+                showToast('两次密码不一致', 'error');
+                return;
+            }
+            if (p1.length < 6) {
+                showToast('密码至少6位', 'error');
+                return;
+            }
+
+            // 验证当前密码
+            const adminUser = await Users.getById(currentAdmin.id);
+            if (!adminUser || adminUser.password !== currentPwd) {
+                showToast('当前密码错误', 'error');
+                return;
+            }
+
+            const { error } = await Users.update(currentAdmin.id, { password: p1 });
+            if (error) {
+                showToast('修改失败：' + error.message, 'error');
+            } else {
+                showToast('密码已修改', 'success');
+                document.getElementById('currentPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('newPassword2').value = '';
+                // 刷新 admin 信息
+                currentAdmin.password = p1;
+                localStorage.setItem('currentAdmin', JSON.stringify(currentAdmin));
+            }
+        }
+
+        function adminLogout() {
+            if (confirm('确定退出 Space Global Admin？')) {
+                Auth.logoutAdmin();
+                location.href = 'admin-login.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

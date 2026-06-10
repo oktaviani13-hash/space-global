@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Global Admin - 管理控制台</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-box">
+            <div class="auth-logo">
+                <div class="auth-logo-icon" style="background: linear-gradient(135deg, #ff3d57, #c00);">🔐</div>
+                <div class="auth-title">Space Global Admin</div>
+                <div class="auth-subtitle">管理控制台 · Admin Console</div>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">管理员账号 Username</label>
+                    <input type="text" class="form-input" id="adminUsername" required placeholder="admin">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">密码 Password</label>
+                    <input type="password" class="form-input" id="adminPassword" required placeholder="admin123">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" style="background: var(--danger);">登录后台</button>
+            </form>
+
+            <div style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary);">
+                ⚠️ 默认账号: <strong>admin</strong> / 密码: <strong>admin123</strong>
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('adminUsername').value.trim();
+            const password = document.getElementById('adminPassword').value;
+
+            if (!username || !password) {
+                showToast('请填写账号和密码', 'error');
+                return;
+            }
+
+            showToast('登录中...', 'info');
+            const result = await Auth.loginAdmin(username, password);
+            if (result.success) {
+                showToast('登录成功！', 'success');
+                setTimeout(() => location.href = 'admin.html', 800);
+            } else {
+                showToast(result.error || '登录失败', 'error');
+            }
+        }
+
+        // 已登录则自动跳转
+        if (Auth.getCurrentAdmin()) {
+            location.href = 'admin.html';
+        }
+    </script>
+</body>
+</html>

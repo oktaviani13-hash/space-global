@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提现 - Space Global</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">🚀</div>
+            <span>Space Global</span>
+        </div>
+        <div class="nav-links">
+            <a href="user-dashboard.html">个人中心</a>
+            <a href="products.html">产品大厅</a>
+            <a href="recharge.html">充值</a>
+            <a href="withdraw.html" class="active">提现</a>
+            <a href="transactions.html">交易记录</a>
+        </div>
+        <div class="user-info">
+            <span class="balance-badge" id="balanceDisplay">$0.00</span>
+            <span id="userName">用户</span>
+            <button class="btn btn-secondary" onclick="logout()">退出</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">💸 余额提现</h1>
+        </div>
+
+        <div class="alert alert-info">
+            ℹ️ 提现将使用您上传的收款码，<a href="user-dashboard.html">点此上传/修改</a>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+            <div class="card">
+                <div class="card-title">💳 我的提现码</div>
+                <div style="text-align: center;">
+                    <div class="qr-image" id="userQRBox" style="width: 280px; height: 280px; margin: 0 auto 16px;">
+                        <span class="placeholder">未上传<br>请先上传</span>
+                    </div>
+                    <a href="user-dashboard.html" class="btn btn-secondary">📤 上传/更换提现码</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">💵 提交提现申请</div>
+                <form id="withdrawForm" onsubmit="submitWithdraw(event)">
+                    <div class="form-group">
+                        <label class="form-label">可提现余额</label>
+                        <div style="background: var(--bg-elevated); padding: 14px; border-radius: 8px; font-size: 22px; color: var(--primary); font-weight: 700;">
+                            <span id="availableBalance">$0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">提现金额 (USD) *</label>
+                        <input type="number" class="form-input" id="withdrawAmount" min="100" step="10" placeholder="最低 $100" required oninput="calcFee()">
+                        <div class="form-hint">最低提现: $100，手续费 2%</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">提现方式 *</label>
+                        <select class="form-select" id="withdrawMethod" required>
+                            <option value="">请选择</option>
+                            <option value="usdt">USDT (TRC20)</option>
+                            <option value="alipay">支付宝</option>
+                            <option value="wechat">微信</option>
+                            <option value="bank">银行卡</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">联系电话 (选填)</label>
+                        <input type="text" class="form-input" id="withdrawPhone" placeholder="+1 234 567 8900">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">备注 (选填)</label>
+                        <textarea class="form-textarea" id="withdrawNote" rows="2" placeholder="如有说明请填写"></textarea>
+                    </div>
+
+                    <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span>申请金额:</span>
+                            <span id="wdAmount">$0.00</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span>手续费 (2%):</span>
+                            <span id="wdFee">$0.00</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); color: var(--primary); font-weight: 600; font-size: 16px;">
+                            <span>实际到账:</span>
+                            <span id="wdActual">$0.00</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-lg">提交提现申请</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📋 提现记录</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>申请金额</th>
+                            <th>手续费</th>
+                            <th>实际到账</th>
+                            <th>方式</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="withdrawList">
+                        <tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="supabase-client.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function init() {
+            currentUser = Auth.getCurrentUser();
+            if (!currentUser) {
+                location.href = 'index.html';
+                return;
+            }
+            currentUser = await Auth.refreshUser();
+            document.getElementById('userName').textContent = currentUser.username;
+            document.getElementById('balanceDisplay').textContent = formatMoney(currentUser.balance);
+            document.getElementById('availableBalance').textContent = formatMoney(currentUser.balance);
+
+            if (currentUser.qr_code) {
+                document.getElementById('userQRBox').innerHTML = `<img src="${currentUser.qr_code}" alt="我的提现码">`;
+            }
+            await loadWithdraws();
+        }
+
+        function calcFee() {
+            const amt = parseFloat(document.getElementById('withdrawAmount').value) || 0;
+            const fee = amt * 0.02;
+            const actual = amt - fee;
+            document.getElementById('wdAmount').textContent = formatMoney(amt);
+            document.getElementById('wdFee').textContent = formatMoney(fee);
+            document.getElementById('wdActual').textContent = formatMoney(actual);
+        }
+
+        function methodName(m) {
+            const map = { usdt: 'USDT', alipay: '支付宝', wechat: '微信', bank: '银行卡' };
+            return map[m] || m;
+        }
+
+        async function loadWithdraws() {
+            const withdrawals = await Withdrawals.getByUser(currentUser.id);
+            const tbody = document.getElementById('withdrawList');
+            if (!withdrawals.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">暂无提现记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = withdrawals.map(w => {
+                const statusBadge = w.status === 'approved' ? 'success' : w.status === 'pending' ? 'pending' : 'danger';
+                const statusText = w.status === 'pending' ? '待审核' : w.status === 'approved' ? '已到账' : '已拒绝';
+                return `
+                <tr>
+                    <td>${formatDate(w.created_at)}</td>
+                    <td>${formatMoney(w.amount)}</td>
+                    <td style="color: var(--danger);">-${formatMoney(w.fee)}</td>
+                    <td style="color: var(--success); font-weight: 600;">${formatMoney(w.net_amount)}</td>
+                    <td>${methodName(w.withdraw_method)}</td>
+                    <td><span class="badge badge-${statusBadge}">${statusText}</span></td>
+                </tr>
+            `}).join('');
+        }
+
+        async function submitWithdraw(e) {
+            e.preventDefault();
+
+            if (!currentUser.qr_code) {
+                showToast('请先上传您的提现码', 'error');
+                return;
+            }
+
+            const amount = parseFloat(document.getElementById('withdrawAmount').value);
+            const method = document.getElementById('withdrawMethod').value;
+            const note = document.getElementById('withdrawNote').value.trim();
+            const phone = document.getElementById('withdrawPhone').value.trim();
+
+            if (amount < 100) {
+                showToast('最低提现金额为 $100', 'error');
+                return;
+            }
+            if (amount > parseFloat(currentUser.balance)) {
+                showToast('提现金额超过可用余额', 'error');
+                return;
+            }
+
+            const fee = amount * 0.02;
+            const netAmount = amount - fee;
+            showToast('提交中...', 'info');
+
+            const result = await Withdrawals.create({
+                user_id: currentUser.id,
+                username: currentUser.username,
+                amount,
+                fee,
+                net_amount: netAmount,
+                withdraw_method: method,
+                phone,
+                note,
+                qr_image: currentUser.qr_code,
+                status: 'pending'
+            });
+
+            if (result.success) {
+                showToast('提现申请已提交，等待管理员审核', 'success');
+                document.getElementById('withdrawForm').reset();
+                calcFee();
+                await loadWithdraws();
+            } else {
+                showToast('提交失败：' + (result.error?.message || '未知错误'), 'error');
+            }
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                Auth.logout();
+                location.href = 'index.html';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
